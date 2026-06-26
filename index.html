@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MD Viewer — 藤井工藝</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #0d0f14;
+      --surface:  #141720;
+      --border:   #1e2435;
+      --accent:   #3b82f6;
+      --accent2:  #60a5fa;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --code-bg:  #0a0c10;
+      --radius:   10px;
+      --mono:     'JetBrains Mono','Fira Code',monospace;
+      --sans:     'Inter','Noto Sans JP',system-ui,sans-serif;
+      /* iOS safe areas */
+      --sat: env(safe-area-inset-top);
+      --sab: env(safe-area-inset-bottom);
+      --sal: env(safe-area-inset-left);
+      --sar: env(safe-area-inset-right);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { font-size: 16px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--sat);
+      padding-left: var(--sal);
+      padding-right: var(--sar);
+    }
+
+    /* ─── Header ───────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: var(--sat);
+      z-index: 200;
+      gap: 10px;
+      min-height: 52px;
+    }
+    .brand {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--accent2);
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .brand span { color: var(--muted); font-weight: 400; }
+
+    #filename-badge {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      text-align: center;
+    }
+
+    .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+    /* icon buttons for mobile */
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s;
+    }
+    .icon-btn:active { background: var(--border); }
+    .icon-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .icon-btn.primary:active { background: var(--accent2); }
+
+    /* ─── Landing ──────────────────────────────────────────── */
+    #landing {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      gap: 20px;
+      padding-bottom: calc(32px + var(--sab));
+    }
+
+    .open-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    /* accent glow */
+    .open-card::before {
+      content: '';
+      position: absolute;
+      top: -40px; left: 50%; transform: translateX(-50%);
+      width: 200px; height: 80px;
+      background: radial-gradient(ellipse, rgba(59,130,246,.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .open-icon { font-size: 52px; line-height: 1; }
+    .open-card h2 { font-size: 17px; font-weight: 700; color: var(--text); }
+    .open-card p  { font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+    .open-btn-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 280px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      padding: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: none;
+      transition: background .15s;
+      position: relative;
+    }
+    .open-btn-label:active { background: var(--accent2); }
+    .open-btn-label input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 0;
+    }
+
+    .hint-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: -4px;
+    }
+    .hint-tag {
+      font-size: 11px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px 10px;
+      color: var(--muted);
+    }
+
+    .sample-link {
+      font-size: 12px;
+      color: var(--accent2);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* drag-over overlay */
+    body.dragover::after {
+      content: 'ファイルをドロップ';
+      position: fixed;
+      inset: 0;
+      background: rgba(59,130,246,.18);
+      border: 3px dashed var(--accent);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent2);
+      z-index: 999;
+    }
+
+    /* ─── Viewer ───────────────────────────────────────────── */
+    #viewer { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    #viewer.active { display: flex; }
+
+    #content-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 28px clamp(16px, 5vw, 56px);
+      padding-bottom: calc(100px + var(--sab)); /* space for bottom bar */
+      scroll-behavior: smooth;
+    }
+
+    /* ─── Markdown ─────────────────────────────────────────── */
+    #md-output {
+      max-width: 720px;
+      margin: 0 auto;
+      line-height: 1.85;
+      word-break: break-word;
+    }
+    #md-output h1,#md-output h2,#md-output h3,
+    #md-output h4,#md-output h5,#md-output h6 {
+      font-weight: 700;
+      color: var(--text);
+      margin: 1.8em 0 .5em;
+      line-height: 1.3;
+      scroll-margin-top: 72px;
+    }
+    #md-output h1 { font-size: 1.8rem; border-bottom: 1px solid var(--border); padding-bottom: .35em; }
+    #md-output h2 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+    #md-output h3 { font-size: 1.1rem; color: var(--accent2); }
+    #md-output h4 { font-size: 1rem; }
+
+    #md-output p { margin: .85em 0; }
+    #md-output a { color: var(--accent2); text-decoration: underline; text-underline-offset: 3px; }
+
+    #md-output ul,#md-output ol { margin: .7em 0 .7em 1.4em; }
+    #md-output li { margin: .3em 0; }
+    #md-output li > ul,#md-output li > ol { margin-top: .2em; }
+
+    #md-output blockquote {
+      margin: 1em 0;
+      padding: 10px 16px;
+      border-left: 3px solid var(--accent);
+      background: rgba(59,130,246,.07);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    #md-output code {
+      font-family: var(--mono);
+      font-size: .82em;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 5px;
+      color: #93c5fd;
+    }
+    #md-output pre {
+      margin: 1em 0;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--code-bg) !important;
+    }
+    #md-output pre code {
+      background: transparent;
+      border: none;
+      padding: 14px 16px;
+      display: block;
+      font-size: .78em;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    /* copy button */
+    .code-wrapper { position: relative; }
+    .copy-btn {
+      position: absolute;
+      top: 7px; right: 7px;
+      font-size: 11px;
+      padding: 4px 10px;
+      background: var(--border);
+      color: var(--muted);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .15s;
+    }
+    .code-wrapper:hover .copy-btn,
+    .code-wrapper:focus-within .copy-btn { opacity: 1; }
+    /* always show on touch */
+    @media (pointer: coarse) { .copy-btn { opacity: .6; } }
+    .copy-btn.copied { color: #4ade80; }
+
+    #md-output table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 1em 0;
+      font-size: .88em;
+      display: block;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    #md-output th,#md-output td {
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    #md-output th { background: var(--surface); font-weight: 600; color: var(--accent2); }
+    #md-output tr:nth-child(even) { background: rgba(255,255,255,.02); }
+
+    #md-output img {
+      max-width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      display: block;
+      margin: .8em 0;
+    }
+    #md-output hr { border: none; border-top: 1px solid var(--border); margin: 1.8em 0; }
+    #md-output input[type="checkbox"] { accent-color: var(--accent); margin-right: 6px; }
+
+    /* KaTeX */
+    #md-output .katex-display {
+      margin: 1.2em 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* ─── Bottom bar (TOC + actions) ───────────────────────── */
+    #bottom-bar {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0; right: 0;
+      padding-bottom: var(--sab);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 200;
+    }
+    #bottom-bar.active { display: block; }
+
+    .bottom-bar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      gap: 8px;
+    }
+    .progress-text {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .bottom-actions { display: flex; gap: 8px; }
+
+    /* TOC sheet */
+    #toc-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: none;
+    }
+    #toc-sheet.open { display: block; }
+
+    .toc-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,.6);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .toc-panel {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      border-top: 1px solid var(--border);
+      max-height: 70dvh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: var(--sab);
+    }
+
+    .toc-handle {
+      width: 36px; height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 12px auto 0;
+      flex-shrink: 0;
+    }
+
+    .toc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px 10px;
+      flex-shrink: 0;
+    }
+    .toc-header h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: .05em;
+    }
+    .toc-close {
+      font-size: 18px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .toc-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+      padding: 0 0 16px;
+    }
+
+    #toc-list { list-style: none; }
+    #toc-list li a {
+      display: block;
+      padding: 10px 20px;
+      font-size: 14px;
+      color: var(--muted);
+      text-decoration: none;
+      border-left: 2px solid transparent;
+      transition: color .15s, background .15s;
+    }
+    #toc-list li a:active { background: var(--border); }
+    #toc-list li a.active { color: var(--accent2); border-color: var(--accent); background: rgba(59,130,246,.06); }
+    #toc-list .toc-h1 a { padding-left: 20px; font-weight: 600; }
+    #toc-list .toc-h2 a { padding-left: 34px; font-size: 13px; }
+    #toc-list .toc-h3 a { padding-left: 48px; font-size: 12px; color: #475569; }
+
+    /* ─── Desktop: sidebar TOC ─────────────────────────────── */
+    @media (min-width: 768px) {
+      #bottom-bar { display: none !important; }
+      #toc-sheet  { display: none !important; }
+
+      #viewer.active {
+        flex-direction: row;
+        overflow: hidden;
+      }
+      #sidebar-toc {
+        display: flex;
+        flex-direction: column;
+        width: 240px;
+        min-width: 200px;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        overflow: hidden;
+      }
+      #sidebar-toc h3 {
+        font-size: 10px;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 18px 16px 10px;
+        flex-shrink: 0;
+      }
+      #sidebar-toc-list {
+        list-style: none;
+        overflow-y: auto;
+        flex: 1;
+        padding-bottom: 16px;
+      }
+      #sidebar-toc-list li a {
+        display: block;
+        font-size: 12px;
+        padding: 5px 16px;
+        color: var(--muted);
+        text-decoration: none;
+        border-left: 2px solid transparent;
+        transition: color .15s, background .15s;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #sidebar-toc-list li a:hover { color: var(--text); background: var(--border); }
+      #sidebar-toc-list li a.active { color: var(--accent2); border-color: var(--accent); }
+      #sidebar-toc-list .toc-h1 a { padding-left: 16px; font-weight: 600; }
+      #sidebar-toc-list .toc-h2 a { padding-left: 28px; font-size: 11px; }
+      #sidebar-toc-list .toc-h3 a { padding-left: 40px; font-size: 10px; }
+
+      #content-area { padding-bottom: 48px; }
+    }
+    @media (max-width: 767px) {
+      #sidebar-toc { display: none; }
+    }
+
+    /* ─── Scrollbar ────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ─── Print ────────────────────────────────────────────── */
+    @media print {
+      header,#bottom-bar,#sidebar-toc { display: none !important; }
+      body { background: #fff; color: #000; padding: 0; }
+      #content-area { padding: 0; overflow: visible; }
+      #md-output h1,#md-output h2,#md-output h3 { color: #000; border-color: #ccc; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">藤井工藝 <span>/ MD</span></div>
+  <div id="filename-badge">ファイル未選択</div>
+  <div class="header-actions">
+    <button class="icon-btn" id="btn-print" style="display:none" onclick="window.print()" title="印刷">🖨</button>
+    <label class="icon-btn primary" title="ファイルを開く">
+      📂
+      <input type="file" id="file-input-header"
+             accept=".md,.markdown,.txt"
+             style="position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0" />
+    </label>
+  </div>
+</header>
+
+<!-- Landing -->
+<div id="landing">
+  <div class="open-card">
+    <div class="open-icon">📄</div>
+    <h2>Markdown ファイルを開く</h2>
+    <p>iPhoneの「ファイル」アプリから<br>直接 .md ファイルを選択できます</p>
+
+    <label class="open-btn-label">
+      <span>📂</span>
+      <span>ファイルを選択</span>
+      <input type="file"
+             id="file-input-main"
+             accept=".md,.markdown,.txt" />
+    </label>
+
+    <div class="hint-tags">
+      <span class="hint-tag">iCloud Drive</span>
+      <span class="hint-tag">このiPhone内</span>
+      <span class="hint-tag">.md / .markdown</span>
+    </div>
+  </div>
+
+  <span class="sample-link" onclick="loadSample()">▶ サンプルで試す</span>
+</div>
+
+<!-- Viewer -->
+<div id="viewer">
+  <!-- Desktop sidebar TOC -->
+  <nav id="sidebar-toc">
+    <h3>目次</h3>
+    <ul id="sidebar-toc-list"></ul>
+  </nav>
+
+  <main id="content-area">
+    <article id="md-output"></article>
+  </main>
+</div>
+
+<!-- Bottom bar (mobile) -->
+<div id="bottom-bar">
+  <div class="bottom-bar-inner">
+    <span class="progress-text" id="progress-text">0%</span>
+    <div class="bottom-actions">
+      <button class="icon-btn" onclick="openTOC()" title="目次">☰</button>
+      <button class="icon-btn" onclick="window.print()" title="印刷">🖨</button>
+      <label class="icon-btn primary" title="別のファイルを開く">
+        📂
+        <input type="file" id="file-input-bottom"
+               accept=".md,.markdown,.txt"
+               style="position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0" />
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- TOC bottom sheet (mobile) -->
+<div id="toc-sheet">
+  <div class="toc-backdrop" onclick="closeTOC()"></div>
+  <div class="toc-panel">
+    <div class="toc-handle"></div>
+    <div class="toc-header">
+      <h3>目次</h3>
+      <button class="toc-close" onclick="closeTOC()">✕</button>
+    </div>
+    <div class="toc-scroll">
+      <ul id="toc-list"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── marked setup ────────────────────────────────────────────
+const renderer = new marked.Renderer();
+renderer.heading = (text, level) => {
+  const id = 'h-' + text.replace(/[^\w\u3040-\u9FFF]/g, '-').toLowerCase().slice(0, 40);
+  return `<h${level} id="${id}">${text}</h${level}>`;
+};
+marked.setOptions({
+  renderer,
+  breaks: true,
+  gfm: true,
+  highlight: (code, lang) => {
+    if (lang && hljs.getLanguage(lang)) return hljs.highlight(code, { language: lang }).value;
+    return hljs.highlightAuto(code).value;
+  }
+});
+
+// ── LaTeX protection ────────────────────────────────────────
+function preprocessLatex(md) {
+  const blocks = [];
+  md = md.replace(/\$\$[\s\S]*?\$\$/g, m => { blocks.push(m); return `%%B${blocks.length-1}%%`; });
+  md = md.replace(/\$[^\$\n]+?\$/g,    m => { blocks.push(m); return `%%B${blocks.length-1}%%`; });
+  return { md, blocks };
+}
+function postprocessLatex(html, blocks) {
+  return html.replace(/%%B(\d+)%%/g, (_, i) => blocks[+i]);
+}
+
+// ── Render ──────────────────────────────────────────────────
+function renderMarkdown(text) {
+  const { md, blocks } = preprocessLatex(text);
+  let html = marked.parse(md);
+  html = postprocessLatex(html, blocks);
+
+  const output = document.getElementById('md-output');
+  output.innerHTML = html;
+
+  renderMathInElement(output, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true  },
+      { left: '$',  right: '$',  display: false },
+      { left: '\\[', right: '\\]', display: true  },
+      { left: '\\(', right: '\\)', display: false },
+    ],
+    throwOnError: false
+  });
+
+  // code copy buttons
+  output.querySelectorAll('pre').forEach(pre => {
+    const w = document.createElement('div');
+    w.className = 'code-wrapper';
+    pre.parentNode.insertBefore(w, pre);
+    w.appendChild(pre);
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = 'コピー';
+    btn.onclick = () => {
+      navigator.clipboard.writeText(pre.innerText).then(() => {
+        btn.textContent = '✓'; btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 1500);
+      });
+    };
+    w.appendChild(btn);
+  });
+
+  buildTOC();
+}
+
+// ── TOC ─────────────────────────────────────────────────────
+function buildTOC() {
+  const headings = [...document.querySelectorAll('#md-output h1,#md-output h2,#md-output h3')];
+
+  ['toc-list', 'sidebar-toc-list'].forEach(id => {
+    const list = document.getElementById(id);
+    list.innerHTML = '';
+    if (!headings.length) return;
+    headings.forEach(h => {
+      const li = document.createElement('li');
+      li.className = 'toc-' + h.tagName.toLowerCase();
+      const a = document.createElement('a');
+      a.href = '#' + h.id;
+      a.textContent = h.textContent;
+      a.onclick = (e) => { e.preventDefault(); scrollToHeading(h.id); closeTOC(); };
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+  });
+}
+
+function scrollToHeading(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    document.getElementById('content-area').scrollTo({
+      top: el.offsetTop - 72,
+      behavior: 'smooth'
+    });
+  }
+}
+
+// ── Scroll tracking ──────────────────────────────────────────
+const contentArea = document.getElementById('content-area');
+const progressEl  = document.getElementById('progress-text');
+
+contentArea.addEventListener('scroll', () => {
+  const { scrollTop, scrollHeight, clientHeight } = contentArea;
+  const pct = scrollHeight <= clientHeight ? 100
+    : Math.round(scrollTop / (scrollHeight - clientHeight) * 100);
+  progressEl.textContent = pct + '%';
+
+  const headings = [...document.querySelectorAll('#md-output h1,#md-output h2,#md-output h3')];
+  let cur = '';
+  for (const h of headings) {
+    if (h.offsetTop - 90 <= scrollTop) cur = h.id;
+  }
+  document.querySelectorAll('#toc-list a, #sidebar-toc-list a').forEach(a => {
+    a.classList.toggle('active', a.getAttribute('href') === '#' + cur);
+  });
+}, { passive: true });
+
+// ── Show viewer ──────────────────────────────────────────────
+function showViewer(text, name) {
+  document.getElementById('landing').style.display    = 'none';
+  document.getElementById('viewer').classList.add('active');
+  document.getElementById('bottom-bar').classList.add('active');
+  document.getElementById('filename-badge').textContent = name || 'untitled.md';
+  document.getElementById('btn-print').style.display  = '';
+  renderMarkdown(text);
+  contentArea.scrollTop = 0;
+}
+
+// ── File loading ─────────────────────────────────────────────
+function loadFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => showViewer(e.target.result, file.name);
+  reader.readAsText(file, 'UTF-8');
+}
+
+['file-input-main', 'file-input-header', 'file-input-bottom'].forEach(id => {
+  document.getElementById(id)?.addEventListener('change', e => loadFile(e.target.files[0]));
+});
+
+// ── Drag & drop ──────────────────────────────────────────────
+document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragover'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragover'); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+
+// ── TOC sheet ────────────────────────────────────────────────
+function openTOC()  { document.getElementById('toc-sheet').classList.add('open'); document.body.style.overflow = 'hidden'; }
+function closeTOC() { document.getElementById('toc-sheet').classList.remove('open'); document.body.style.overflow = ''; }
+
+// swipe down to close TOC
+let touchStartY = 0;
+document.querySelector('.toc-panel').addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+document.querySelector('.toc-panel').addEventListener('touchmove', e => {
+  if (e.touches[0].clientY - touchStartY > 60) closeTOC();
+}, { passive: true });
+
+// ── Sample ───────────────────────────────────────────────────
+function loadSample() {
+  const sample = `# MD Viewer サンプル
+
+このファイルは **藤井工藝 MD Viewer** のデモドキュメントです。  
+iPhoneの「ファイル」アプリから \`.md\` ファイルを開いてご利用ください。
+
+## テキスト表現
+
+段落テキスト。**太字**、*イタリック*、~~取り消し線~~、\`インラインコード\`に対応しています。
+
+> ブロッククオート：設計とはトレードオフの連続である。
+
+## 数式（LaTeX / KaTeX）
+
+インライン数式：$E = mc^2$ — マスエネルギー等価式
+
+ブロック数式（ガウス積分）：
+
+$$
+\\int_{-\\infty}^{\\infty} e^{-x^2}\\, dx = \\sqrt{\\pi}
+$$
+
+二次方程式の解の公式：
+
+$$
+x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}
+$$
+
+## コードブロック
+
+\`\`\`javascript
+// StockSight — Mirage Ensemble+
+function ensemblePredict(candles, models) {
+  return models
+    .map(m => m.predict(candles))
+    .reduce((acc, v) => acc + v, 0) / models.length;
+}
+\`\`\`
+
+\`\`\`python
+import numpy as np
+
+def moving_average(data, window):
+    return np.convolve(data, np.ones(window) / window, mode='valid')
+\`\`\`
+
+## テーブル
+
+| 指標 | 説明 | 値域 |
+|------|------|------|
+| RSI | 相対力指数 | 0–100 |
+| MACD | 移動平均収束拡散 | 無制限 |
+| ATR | 平均真の値幅 | ≥ 0 |
+
+## タスクリスト
+
+- [x] KaTeX 数式レンダリング
+- [x] iPhone ファイルアプリ対応
+- [x] TOC ボトムシート
+- [ ] ピンチズーム対応
+
+---
+
+*藤井工藝 — MD Viewer*
+`;
+  showViewer(sample, 'sample.md');
+}
+</script>
+</body>
+</html>
